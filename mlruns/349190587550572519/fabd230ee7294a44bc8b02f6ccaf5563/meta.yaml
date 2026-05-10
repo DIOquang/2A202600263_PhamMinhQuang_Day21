@@ -1,0 +1,15 @@
+artifact_uri: file:///Users/quang/Desktop/2A202600263_PhamMinhQuang_Day21/mlruns/349190587550572519/fabd230ee7294a44bc8b02f6ccaf5563/artifacts
+end_time: 1778436551786
+entry_point_name: ''
+experiment_id: '349190587550572519'
+lifecycle_stage: active
+run_id: fabd230ee7294a44bc8b02f6ccaf5563
+run_name: sneaky-squid-527
+run_uuid: fabd230ee7294a44bc8b02f6ccaf5563
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1778436548757
+status: 3
+tags: []
+user_id: quang

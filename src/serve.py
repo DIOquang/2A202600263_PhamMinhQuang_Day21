@@ -1,41 +1,54 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
-from google.cloud import storage
+# Cloud SDK: google-cloud-storage (GCP) | boto3 (AWS) | azure-storage-blob (Azure)
+from google.cloud import storage   # thay bằng SDK của provider đã chọn
 import joblib
 import os
 
 app = FastAPI()
 
-GCS_BUCKET = os.environ["GCS_BUCKET"]
+# Đọc tên bucket từ biến môi trường (được đặt trong systemd service)
+GCS_BUCKET = os.environ.get("GCS_BUCKET", "my-mlops-bucket")
 GCS_MODEL_KEY = "models/latest/model.pkl"
 MODEL_PATH = os.path.expanduser("~/models/model.pkl")
 
 
 def download_model():
-    """
-    Tai file model.pkl tu GCS ve may khi server khoi dong.
+    """Tải file model.pkl từ GCS về máy khi server khởi động."""
+    try:
+        # 2.6.1: Tạo một storage.Client()
+        client = storage.Client()
+        
+        # 2.6.2: Lấy bucket bằng client.bucket(GCS_BUCKET)
+        bucket = client.bucket(GCS_BUCKET)
+        
+        # 2.6.3: Lấy blob bằng bucket.blob(GCS_MODEL_KEY)
+        blob = bucket.blob(GCS_MODEL_KEY)
+        
+        # Ensure the directory exists
+        os.makedirs(os.path.dirname(MODEL_PATH), exist_ok=True)
+        
+        # 2.6.4: Tải file xuống bằng blob.download_to_filename(MODEL_PATH)
+        blob.download_to_filename(MODEL_PATH)
+        
+        # 2.6.5: In thông báo thành công
+        print(f"Successfully downloaded model from gs://{GCS_BUCKET}/{GCS_MODEL_KEY} to {MODEL_PATH}")
+    except Exception as e:
+        print(f"Warning: Could not download model from GCS: {e}")
+        # If it fails, we might want to check if the model already exists locally
+        if not os.path.exists(MODEL_PATH):
+            print("Error: Model file does not exist locally and could not be downloaded.")
 
-    Ham nay duoc goi mot lan khi module duoc import. Su dung
-    GOOGLE_APPLICATION_CREDENTIALS de xac thuc (duoc dat trong systemd service).
-    """
-    # TODO 1: Tao storage.Client()
-    # client = storage.Client()
 
-    # TODO 2: Lay bucket va blob tuong ung
-    # bucket = client.bucket(GCS_BUCKET)
-    # blob   = bucket.blob(GCS_MODEL_KEY)
+# Gọi hàm này khi module được import (chạy khi server khởi động)
+if not os.environ.get("SKIP_DOWNLOAD"):
+    download_model()
 
-    # TODO 3: Tai file model xuong may
-    # blob.download_to_filename(MODEL_PATH)
-
-    # TODO 4: In thong bao thanh cong
-    # print("Model da duoc tai xuong tu GCS.")
-
-    pass  # xoa dong nay sau khi hoan thanh tat ca TODO ben tren
-
-
-download_model()
-model = joblib.load(MODEL_PATH)
+if os.path.exists(MODEL_PATH):
+    model = joblib.load(MODEL_PATH)
+else:
+    model = None
+    print("Warning: Model not loaded. Prediction endpoint will fail.")
 
 
 class PredictRequest(BaseModel):
@@ -44,40 +57,37 @@ class PredictRequest(BaseModel):
 
 @app.get("/health")
 def health():
-    """
-    Endpoint kiem tra suc khoe server.
-    GitHub Actions goi endpoint nay sau khi deploy de xac nhan server dang chay.
-
-    Tra ve: {"status": "ok"}
-    """
-    # TODO 5: Tra ve dict {"status": "ok"}
-    pass  # xoa dong nay sau khi hoan thanh
+    """Endpoint kiểm tra sức khỏe server. GitHub Actions dùng endpoint này để xác nhận deploy thành công."""
+    # 2.6.6: Trả về dict {"status": "ok"}
+    return {"status": "ok"}
 
 
 @app.post("/predict")
 def predict(req: PredictRequest):
     """
-    Endpoint suy luan chinh.
+    Endpoint suy luận.
 
-    Dau vao : JSON {"features": [f1, f2, ..., f12]}
-    Dau ra  : JSON {"prediction": <0|1|2>, "label": <"thap"|"trung_binh"|"cao">}
-
-    Thu tu 12 dac trung (khop voi thu tu trong FEATURE_NAMES cua test):
-        fixed_acidity, volatile_acidity, citric_acid, residual_sugar,
-        chlorides, free_sulfur_dioxide, total_sulfur_dioxide, density,
-        pH, sulphates, alcohol, wine_type
+    Đầu vào: JSON {"features": [f1, f2, ..., f12]}
+    Đầu ra:  JSON {"prediction": <0|1|2>, "label": <"thấp"|"trung_bình"|"cao">}
     """
-    # TODO 6: Kiem tra so luong dac trung.
-    # Neu len(req.features) != 12, raise HTTPException(status_code=400, ...)
+    if model is None:
+        raise HTTPException(status_code=503, detail="Model not loaded")
 
-    # TODO 7: Goi model.predict([req.features]) de lay ket qua du doan.
-    # pred = model.predict(...)
+    # 2.6.7: Kiểm tra len(req.features) == 12.
+    if len(req.features) != 12:
+        raise HTTPException(status_code=400, detail="Expected 12 features (wine quality)")
 
-    # TODO 8: Tra ve dict chua "prediction" (int) va "label" (string).
-    # Nhan tuong ung: 0 -> "thap", 1 -> "trung_binh", 2 -> "cao"
-    # return {"prediction": ..., "label": ...}
+    # 2.6.8: Gọi model.predict([req.features]) để lấy kết quả dự đoán.
+    prediction = int(model.predict([req.features])[0])
 
-    pass  # xoa dong nay sau khi hoan thanh tat ca TODO ben tren
+    # 2.6.9: Trả về dict chứa "prediction" (int) và "label" (string).
+    # Nhãn: 0 -> "thấp", 1 -> "trung_bình", 2 -> "cao"
+    labels = {0: "thấp", 1: "trung_bình", 2: "cao"}
+    
+    return {
+        "prediction": prediction,
+        "label": labels.get(prediction, "unknown")
+    }
 
 
 if __name__ == "__main__":

@@ -1,0 +1,15 @@
+artifact_uri: file:///Users/quang/Desktop/2A202600263_PhamMinhQuang_Day21/mlruns/349190587550572519/2fa8c99c472542f3b696133c38c5e15f/artifacts
+end_time: 1778436526393
+entry_point_name: ''
+experiment_id: '349190587550572519'
+lifecycle_stage: active
+run_id: 2fa8c99c472542f3b696133c38c5e15f
+run_name: casual-snipe-328
+run_uuid: 2fa8c99c472542f3b696133c38c5e15f
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1778436523061
+status: 3
+tags: []
+user_id: quang
